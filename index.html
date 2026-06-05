@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Journal Raphaël</title>
+    <link rel="stylesheet" href="style.css">
+    
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="apple-touch-icon" href="favicon.png">
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyC4PF3izrn4J0IfA3F1Ts08jI35zgajygk",
+            authDomain: "journal-raphael.firebaseapp.com",
+            projectId: "journal-raphael",
+            storageBucket: "journal-raphael.firebasestorage.app",
+            messagingSenderId: "806204587499",
+            appId: "1:806204587499:web:c8a4b83a44200e9302adae",
+            measurementId: "G-P12YVCVRHL"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // Rendre Firebase disponible globalement pour javascript.js
+        window.db = db;
+        window.firestoreFunctions = { doc, setDoc, onSnapshot };
+    </script>
+</head>
+<body>
+
+<div id="toast" class="toast-app">
+    <span>✓</span> <span id="toast-message">Enregistré</span>
+</div>
+
+<div class="container">
+    <div id="ecran-principal" class="page-section active">
+        <div class="header-app">
+            <h1 id="app-title">Journal Raphaël</h1>
+            <div>
+                <button class="nav-btn" onclick="changerEcran('ecran-stats')" title="Statistiques">📊</button>
+                <button class="nav-btn" onclick="changerEcran('ecran-historique')" title="Historique">📅</button>
+                <button class="nav-btn" onclick="changerEcran('ecran-parametres')" title="Paramètres">⚙️</button>
+            </div>
+        </div>
+
+        <div class="recap-bar">
+            <span class="recap-title">Aujourd'hui :</span>
+            <span>🍼 <span id="count-bib">0</span></span>
+            <span>👈 <span id="count-sg">0</span></span>
+            <span>👉 <span id="count-sd">0</span></span>
+            <span>💦 <span id="count-pipi">0</span></span>
+            <span>💩 <span id="count-caca">0</span></span>
+        </div>
+        
+        <div class="app-card" style="margin-bottom: 20px; padding: 14px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                <span style="font-weight: 700; font-size: 0.9rem; color: var(--text-main);">🕒 Heure action </span>
+                <div style="display: flex; gap: 6px; align-items: center;">
+                    <input type="time" id="heure-globale-custom" class="input-time-inline" style="padding: 6px 8px;">
+                    <button type="button" onclick="remettreHeureActuelle()" style="background: #f0f4f8; border: none; padding: 8px 12px; border-radius: 12px; font-size: 0.8rem; font-weight: 700; color: #627d98; cursor: pointer;">Maintenant</button>
+                </div>
+            </div>
+        </div>
+
+        <h2>Repas</h2>
+        <div class="app-card" style="margin-bottom: 12px;">
+            <div class="biberon-ui">
+                <div class="ml-selector">
+                    <select id="quantiteMl" class="select-ml"></select>
+                    <span>ml</span>
+                </div>
+                <button type="button" class="btn-biberon-submit" onclick="enregistrerAction('Repas', 'Biberon')">🍼 Biberon</button>
+            </div>
+        </div>
+        <div id="zone-boutons-repas" class="grid-actions grid-2" style="margin-bottom: 20px;">
+            </div>
+
+        <h2>Traitements</h2>
+        <div id="zone-boutons-traitement" class="grid-actions" style="margin-bottom: 20px;">
+            </div>
+
+        <h2>Change & Soins</h2>
+        <div id="zone-boutons-soin" class="grid-actions" style="margin-bottom: 20px;">
+            </div>
+    </div>
+
+    <div id="ecran-stats" class="page-section">
+        <div class="header-app">
+            <h1>📊 Statistiques</h1>
+            <button class="nav-btn" onclick="changerEcran('ecran-principal')">❌</button>
+        </div>
+        
+        <div class="app-card" style="margin-bottom: 16px; padding: 12px 14px;">
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+                <div style="display: flex; gap: 8px; justify-content: space-between; align-items: center;">
+                    <div style="display: flex; flex-direction: column; width: 47%;">
+                        <label style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); margin-bottom: 4px;">Du</label>
+                        <input type="date" id="stats-date-debut" class="input-time-inline" style="width: 100%; padding: 6px 8px; font-size: 0.85rem;" onchange="genererGraphiqueBiberons()">
+                    </div>
+                    <div style="display: flex; flex-direction: column; width: 47%;">
+                        <label style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); margin-bottom: 4px;">Au</label>
+                        <input type="date" id="stats-date-fin" class="input-time-inline" style="width: 100%; padding: 6px 8px; font-size: 0.85rem;" onchange="genererGraphiqueBiberons()">
+                    </div>
+                </div>
+                <button type="button" onclick="reinitialiserFiltresStats()" style="background: #f0f4f8; border: none; padding: 8px; border-radius: 12px; font-size: 0.8rem; font-weight: 700; color: #627d98; width: 100%; cursor: pointer;">Réinitialiser (7 derniers jours)</button>
+            </div>
+        </div>
+
+        <div class="app-card" style="padding: 14px;">
+            <canvas id="graphiqueBiberons" style="width: 100%; height: 250px;"></canvas>
+        </div>
+    </div>
+
+    <div id="ecran-historique" class="page-section">
+        <div class="header-app">
+            <h1>📅 Historique</h1>
+            <button class="nav-btn" onclick="changerEcran('ecran-principal')">❌</button>
+        </div>
+        <div id="history-items-list" class="history-list"></div>
+    </div>
+
+    <div id="ecran-parametres" class="page-section">
+        <div class="header-app">
+            <h1>⚙️ Configuration</h1>
+            <button class="nav-btn" onclick="changerEcran('ecran-principal')">❌</button>
+        </div>
+        
+        <div class="app-card" style="margin-top:20px; padding: 14px;">
+            <div class="form-group" style="margin-bottom: 0;">
+                <label style="font-weight: 700; font-size: 0.85rem; color: var(--text-main);">Quantité Biberon par défaut (ml)</label>
+                <div style="display: flex; gap: 10px; margin-top: 6px;">
+                    <input type="number" id="input-ml-defaut" placeholder="60" style="padding: 8px 12px; border-radius: 12px; border: 1px solid #e2e8f0; width: 100%;">
+                    <button class="btn-modal-save" style="padding: 0 20px; border-radius: 12px;" onclick="sauvegarderConfig()">OK</button>
+                </div>
+            </div>
+        </div>
+
+        <h2>Créer un nouveau bouton</h2>
+        <div class="app-card" style="padding: 14px;">
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+                <div style="display: flex; gap: 8px;">
+                    <div style="width: 30%;">
+                        <label style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted);">Émoji</label>
+                        <input type="text" id="add-btn-emoji" placeholder="💊" style="width:100%; padding: 8px; border-radius:12px; border:1px solid #e2e8f0; text-align:center; font-size:1.1rem;">
+                    </div>
+                    <div style="width: 70%;">
+                        <label style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted);">Nom du bouton</label>
+                        <input type="text" id="add-btn-nom" placeholder="Inexium, Doliprane..." style="width:100%; padding: 8px; border-radius:12px; border:1px solid #e2e8f0; font-size:0.9rem;">
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 8px; align-items: center; justify-content: space-between;">
+                    <div style="width: 50%;">
+                        <label style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted);">Section</label>
+                        <select id="add-btn-section" style="width:100%; padding: 8px; border-radius:12px; border:1px solid #e2e8f0; background: white; font-size:0.85rem;">
+                            <option value="Repas">Repas</option>
+                            <option value="Traitement">Traitements</option>
+                            <option value="Soin">Change & Soins</option>
+                        </select>
+                    </div>
+                    <div style="width: 50%;">
+                        <label style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted);">Couleur de fond</label>
+                        <select id="add-btn-couleur" style="width:100%; padding: 8px; border-radius:12px; border:1px solid #e2e8f0; background: white; font-size:0.85rem;">
+                            <option value="bg-repas">Rose (Repas)</option>
+                            <option value="bg-traitement">Jaune (Traitement)</option>
+                            <option value="bg-soin">Vert (Soin/Change)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <button type="button" onclick="ajouterBoutonPersonnalise()" style="background: var(--repas-color); border: none; padding: 10px; border-radius: 12px; font-size: 0.9rem; font-weight: 700; color: white; cursor: pointer; margin-top: 4px;">＋ Ajouter le bouton</button>
+            </div>
+        </div>
+
+        <h2>Gestion de tes boutons</h2>
+        <div class="app-card" style="padding: 14px; margin-bottom: 20px;">
+            <div id="liste-boutons-config" style="display: flex; flex-direction: column; gap: 10px;">
+                </div>
+        </div>
+
+        <div class="app-card" style="padding: 10px 14px;">
+            <button class="btn-secondary" style="width: 100%; margin: 0;" onclick="exporterJSON()">📥 Télécharger historique</button>
+        </div>
+    </div>
+
+    <div id="modal-modifier" class="modal-overlay">
+        <div class="modal-content">
+            <h3>Modifier l'entrée</h3>
+            <input type="hidden" id="edit-id">
+            <div class="form-group"><label>Détail</label><input type="text" id="edit-detail"></div>
+            <div class="form-group"><label>Heure</label><input type="time" id="edit-heure"></div>
+            <div class="form-group"><label>Date</label><input type="date" id="edit-date"></div>
+            <div class="modal-actions">
+                <button class="btn-modal btn-modal-cancel" onclick="fermerModal()">Annuler</button>
+                <button class="btn-modal btn-modal-save" onclick="sauvegarderModification()">Enregistrer</button>
+            </div>
+        </div>
+    </div>
+</div>
+<script src="javascript.js"></script>
+</body>
+</html>
