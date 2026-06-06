@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Journal Raphaël</title>
+    <title>Raphy</title>
     <link rel="stylesheet" href="style.css">
     
     <link rel="icon" type="image/png" href="favicon.png">
@@ -13,7 +13,18 @@
     
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js";
-        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js";
+        import { 
+            getFirestore, 
+            doc, 
+            setDoc, 
+            getDoc,
+            addDoc, 
+            deleteDoc,
+            updateDoc,
+            collection, 
+            query,
+            onSnapshot 
+        } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyC4PF3izrn4J0IfA3F1Ts08jI35zgajygk",
@@ -28,9 +39,19 @@
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
 
-        // Rendre Firebase disponible globalement pour javascript.js
+        // Exportation propre pour javascript.js
         window.db = db;
-        window.firestoreFunctions = { doc, setDoc, onSnapshot };
+        window.firestoreFunctions = { 
+            doc, 
+            setDoc, 
+            getDoc,
+            addDoc, 
+            deleteDoc,
+            updateDoc,
+            collection, 
+            query,
+            onSnapshot 
+        };
     </script>
 </head>
 <body>
@@ -50,13 +71,18 @@
             </div>
         </div>
 
-        <div class="recap-bar">
+        <div id="recap-bar-wrapper" class="recap-bar is-loading" style="margin-bottom: 12px;">
             <span class="recap-title">Aujourd'hui :</span>
-            <span>🍼 <span id="count-bib">0</span></span>
-            <span>👈 <span id="count-sg">0</span></span>
-            <span>👉 <span id="count-sd">0</span></span>
-            <span>💦 <span id="count-pipi">0</span></span>
-            <span>💩 <span id="count-caca">0</span></span>
+            <span>🍼 <span class="skeleton-block" style="width:14px;"></span><span class="recap-real-value"><span id="count-bib">0</span></span></span>
+            <span>👈 <span class="skeleton-block" style="width:14px;"></span><span class="recap-real-value"><span id="count-sg">0</span></span></span>
+            <span>👉 <span class="skeleton-block" style="width:14px;"></span><span class="recap-real-value"><span id="count-sd">0</span></span></span>
+            <span>💦 <span class="skeleton-block" style="width:14px;"></span><span class="recap-real-value"><span id="count-pipi">0</span></span></span>
+            <span>💩 <span class="skeleton-block" style="width:14px;"></span><span class="recap-real-value"><span id="count-caca">0</span></span></span>
+        </div>
+
+        <div id="dernier-biberon-container" class="is-loading" style="text-align: center; margin-bottom: 24px; padding-top: 2px;">
+            <div class="skeleton-line"></div>
+            <span id="text-dernier-biberon" style="font-size: 0.85rem; color: var(--text-muted); font-style: italic; display: block;">Calcul du dernier biberon...</span>
         </div>
         
         <div class="app-card" style="margin-bottom: 20px; padding: 14px;">
@@ -79,16 +105,13 @@
                 <button type="button" class="btn-biberon-submit" onclick="enregistrerAction('Repas', 'Biberon')">🍼 Biberon</button>
             </div>
         </div>
-        <div id="zone-boutons-repas" class="grid-actions grid-2" style="margin-bottom: 20px;">
-            </div>
+        <div id="zone-boutons-repas" class="grid-actions grid-2" style="margin-bottom: 20px;"></div>
 
         <h2>Traitements</h2>
-        <div id="zone-boutons-traitement" class="grid-actions" style="margin-bottom: 20px;">
-            </div>
+        <div id="zone-boutons-traitement" class="grid-actions" style="margin-bottom: 20px;"></div>
 
         <h2>Change & Soins</h2>
-        <div id="zone-boutons-soin" class="grid-actions" style="margin-bottom: 20px;">
-            </div>
+        <div id="zone-boutons-soin" class="grid-actions" style="margin-bottom: 20px;"></div>
     </div>
 
     <div id="ecran-stats" class="page-section">
@@ -114,7 +137,21 @@
         </div>
 
         <div class="app-card" style="padding: 14px;">
-            <canvas id="graphiqueBiberons" style="width: 100%; height: 250px;"></canvas>
+            <div style="width: 100%; height: 250px; position: relative; margin-bottom: 16px;">
+                <canvas id="graphiqueBiberons"></canvas>
+            </div>
+            
+            <div id="stats-summary-box" style="display: flex; justify-content: space-between; gap: 10px; border-top: 1px solid #edf2f7; padding-top: 14px;">
+                <div style="flex: 1; text-align: center;">
+                    <div style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); margin-bottom: 2px;">MOYENNE</div>
+                    <div id="stats-moyenne-val" style="font-size: 1rem; font-weight: 700; color: var(--text-main);">-- ml / jour</div>
+                </div>
+                <div style="width: 1px; background: #edf2f7;"></div>
+                <div style="flex: 1; text-align: center;">
+                    <div style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); margin-bottom: 2px;">ÉVOLUTION</div>
+                    <div id="stats-evolution-val" style="font-size: 1rem; font-weight: 700; color: var(--text-muted);">--</div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -132,7 +169,34 @@
             <button class="nav-btn" onclick="changerEcran('ecran-principal')">❌</button>
         </div>
         
-        <div class="app-card" style="margin-top:20px; padding: 14px;">
+        <h2>Thème & Affichage</h2>
+        <div class="app-card" style="padding: 14px; display: flex; flex-direction: column; gap: 12px;">
+            <div class="form-group" style="margin-bottom: 0;">
+                <label style="font-weight: 700; font-size: 0.85rem; color: var(--text-main);">Mode d'affichage</label>
+                <select id="config-theme-mode" onchange="changerModeTheme(this.value)" class="select-ml" style="width: 100%; font-size: 0.9rem; padding: 8px 12px; margin-top: 6px;">
+                    <option value="light">☀️ Toujours Clair (Light)</option>
+                    <option value="dark">🌙 Toujours Sombre (Dark)</option>
+                    <option value="auto">🔄 Automatique (Plage horaire)</option>
+                </select>
+            </div>
+            
+            <div id="zone-plage-horaire" style="display: none; flex-direction: column; gap: 8px; margin-top: 4px; border-top: 1px solid var(--border-light); padding-top: 12px;">
+                <label style="font-weight: 700; font-size: 0.8rem; color: var(--text-muted);">Plage horaire du Mode Sombre :</label>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <div style="flex: 1;">
+                        <span style="font-size: 0.75rem; color: var(--text-muted);">Activation :</span>
+                        <input type="time" id="config-auto-debut" class="input-time-inline" style="width:100%; padding: 6px; margin-top:4px;" onchange="sauvegarderPlageHoraire()">
+                    </div>
+                    <div style="flex: 1;">
+                        <span style="font-size: 0.75rem; color: var(--text-muted);">Désactivation :</span>
+                        <input type="time" id="config-auto-fin" class="input-time-inline" style="width:100%; padding: 6px; margin-top:4px;" onchange="sauvegarderPlageHoraire()">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <h2>Préférences Repas</h2>
+        <div class="app-card" style="padding: 14px;">
             <div class="form-group" style="margin-bottom: 0;">
                 <label style="font-weight: 700; font-size: 0.85rem; color: var(--text-main);">Quantité Biberon par défaut (ml)</label>
                 <div style="display: flex; gap: 10px; margin-top: 6px;">
@@ -159,7 +223,7 @@
                 <div style="display: flex; gap: 8px; align-items: center; justify-content: space-between;">
                     <div style="width: 50%;">
                         <label style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted);">Section</label>
-                        <select id="add-btn-section" style="width:100%; padding: 8px; border-radius:12px; border:1px solid #e2e8f0; background: white; font-size:0.85rem;">
+                        <select id="add-btn-section" style="width:100%; padding: 8px; border-radius:12px; border:1px solid #e2e8f0; background: var(--input-bg); color: var(--text-main); font-size:0.85rem;">
                             <option value="Repas">Repas</option>
                             <option value="Traitement">Traitements</option>
                             <option value="Soin">Change & Soins</option>
@@ -167,7 +231,7 @@
                     </div>
                     <div style="width: 50%;">
                         <label style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted);">Couleur de fond</label>
-                        <select id="add-btn-couleur" style="width:100%; padding: 8px; border-radius:12px; border:1px solid #e2e8f0; background: white; font-size:0.85rem;">
+                        <select id="add-btn-couleur" style="width:100%; padding: 8px; border-radius:12px; border:1px solid #e2e8f0; background: var(--input-bg); color: var(--text-main); font-size:0.85rem;">
                             <option value="bg-repas">Rose (Repas)</option>
                             <option value="bg-traitement">Jaune (Traitement)</option>
                             <option value="bg-soin">Vert (Soin/Change)</option>
@@ -181,12 +245,13 @@
 
         <h2>Gestion de tes boutons</h2>
         <div class="app-card" style="padding: 14px; margin-bottom: 20px;">
-            <div id="liste-boutons-config" style="display: flex; flex-direction: column; gap: 10px;">
-                </div>
+            <div id="liste-boutons-config" style="display: flex; flex-direction: column; gap: 10px;"></div>
         </div>
 
-        <div class="app-card" style="padding: 10px 14px;">
-            <button class="btn-secondary" style="width: 100%; margin: 0;" onclick="exporterJSON()">📥 Télécharger historique</button>
+        <h2>Sauvegarde & Restauration</h2>
+        <div class="app-card" style="padding: 14px; margin-bottom: 20px; display: flex; flex-direction: column; gap: 10px;">
+            <button class="btn-secondary" style="width: 100%; margin: 0;" onclick="exporterJSON()">📥 Télécharger historique (JSON)</button>
+            <button class="btn-secondary" style="width: 100%; margin: 0; background-color: #fff0f2; border: 1px solid #fcd5d9; color: #ec626e;" onclick="restaurerDepuisBackup()">🔄 Restaurer depuis Backup Firebase</button>
         </div>
     </div>
 
